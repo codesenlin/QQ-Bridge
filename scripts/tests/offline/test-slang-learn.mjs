@@ -62,4 +62,18 @@ function ok(name) {
   ok('buildSlangContext 只注入已确认且有含义词条');
 }
 
+// 6. normalizeSlangEntry 保留研究状态（用于区分“待研究”和“已研究·未确认”）
+{
+  const e = normalizeSlangEntry({
+    content: 'x',
+    lastResearchAt: '2026-12-11T10:00:00.000Z',
+    researchAttempts: 2,
+    lastResearchConfirmed: true,
+  });
+  assert.equal(e.lastResearchAt, '2026-12-11T10:00:00.000Z');
+  assert.equal(e.researchAttempts, 2);
+  assert.equal(e.lastResearchConfirmed, true);
+  ok('normalizeSlangEntry 保留研究状态');
+}
+
 console.log(`\n🎉 黑话学习新增逻辑测试通过（${passed} 项）`);

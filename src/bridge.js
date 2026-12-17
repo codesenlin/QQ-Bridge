@@ -813,6 +813,12 @@ function loadConfig() {
       learnerPreset: 'qq-chat',
       workspaceTitle: 'QQ 黑话学习',
       autoResearch: true,
+      // 一次研究请求最多带多少词。候选多时由 runSlangResearch 拆批，
+      // 避免把几百条塞进同一个 prompt 导致模型输出被截断、大部分候选没结果。
+      // 实测单条深度研究约 2 分钟，批太大容易撞上等待超时，默认 4 条。
+      researchBatchSize: 4,
+      // 单批研究最多等多久；深度联网研究常超过旧的固定 2 分钟。
+      researchTimeoutMs: 600000,
       ...(file.slang ?? {})
     },
     social: {
@@ -2402,7 +2408,8 @@ async function main() {
         log(`黑话提取被拒 (${key}): ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
       }
-      const output = await waitLearnerTurn(sessionId);
+      const researchTimeoutMs = Math.max(120000, Math.min(1800000, Math.round(Number(cfg.slang?.researchTimeoutMs) || 600000)));
+      const output = await waitLearnerTurn(sessionId, researchTimeoutMs);
       const items = parseExtractionJson(output);
       if (!items.length) {
         log(`黑话提取：${key} 未发现候选`);
@@ -2446,6 +2453,16 @@ async function main() {
     if (!candidates || !candidates.length) return;
     if (cfg.slang?.enabled === false) return;
     if (!dshReady) return;
+    // 一次研究请求只带一小批：几百条候选塞进一个 prompt 时，模型输出很容易被截断，
+    // 结果只剩前面几条，控制台上就表现为“都送研究了，大部分还是待研究”。
+    const batchSize = Math.max(1, Math.min(50, Math.round(Number(cfg.slang?.researchBatchSize) || 4)));
+    if (candidates.length > batchSize) {
+      log(`黑话研究：${candidates.length} 条候选按 ${batchSize} 条/批拆批研究`);
+      for (let i = 0; i < candidates.length; i += batchSize) {
+        await runSlangResearch(candidates.slice(i, i + batchSize));
+      }
+      return;
+    }
     // Keep evidence and model history inside one conversation boundary, even when
     // the console requests research for candidates from several conversations.
     const batches = new Map();
@@ -2478,8 +2495,17 @@ async function main() {
         log(`黑话研究被拒: ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
       }
-      const output = await waitLearnerTurn(sessionId);
+      const researchTimeoutMs = Math.max(120000, Math.min(1800000, Math.round(Number(cfg.slang?.researchTimeoutMs) || 600000)));
+      const output = await waitLearnerTurn(sessionId, researchTimeoutMs);
       const results = parseResearchJson(output);
+      const researchAt = new Date().toISOString();
+      for (const e of targets) {
+        e.lastResearchAt = researchAt;
+        e.researchAttempts = Math.max(0, Number(e.researchAttempts) || 0) + 1;
+        e.lastResearchConfirmed = false;
+        e.updatedAt = researchAt;
+      }
+      let confirmedCount = 0;
       for (const r of results) {
         const target = targets.find((e) => e.content === r.content);
         const entry = target && slangEntries.find((e) => e.id === target.id
@@ -2491,6 +2517,8 @@ async function main() {
           log(`黑话研究：${r.content} 未确认，保留候选待后续研究`);
           continue;
         }
+        confirmedCount += 1;
+        entry.lastResearchConfirmed = true;
         if (r.meaning) entry.meaning = r.meaning;
         if (r.usage) entry.usage = r.usage;
         if (r.example) entry.example = r.example;
@@ -2500,7 +2528,7 @@ async function main() {
         entry.updatedAt = new Date().toISOString();
       }
       saveSlangStore();
-      log(`黑话研究：已更新 ${results.length} 条候选解释`);
+      log(`黑话研究：本批 ${targets.length} 条，确认 ${confirmedCount} 条，未确认 ${targets.length - confirmedCount} 条`);
     } catch (error) {
       if (/会话|session|not found|404/i.test(String(error?.message ?? error))) {
         invalidateSlangLearnerSession();
@@ -4671,6 +4699,8 @@ async function main() {
           if (merged.extractCooldownMs !== undefined) merged.extractCooldownMs = Math.max(0, Math.round(Number(merged.extractCooldownMs) || 0));
           if (merged.injectMax !== undefined) merged.injectMax = Math.min(30, Math.max(1, Math.round(Number(merged.injectMax) || 1)));
           if (merged.autoResearch !== undefined) merged.autoResearch = merged.autoResearch === true;
+          if (merged.researchBatchSize !== undefined) merged.researchBatchSize = Math.max(1, Math.min(50, Math.round(Number(merged.researchBatchSize) || 4)));
+          if (merged.researchTimeoutMs !== undefined) merged.researchTimeoutMs = Math.max(120000, Math.min(1800000, Math.round(Number(merged.researchTimeoutMs) || 600000)));
           if (merged.learnerPreset !== undefined) merged.learnerPreset = String(merged.learnerPreset ?? '').trim();
           if (merged.workspaceTitle !== undefined) merged.workspaceTitle = String(merged.workspaceTitle ?? '').trim() || 'QQ 黑话学习';
           if (body.inferenceThresholds !== undefined) {

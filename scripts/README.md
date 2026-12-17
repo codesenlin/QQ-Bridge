@@ -161,7 +161,6 @@
 
 ### 工作文件（work/，经常编辑）
 
-- `work/config.json.bak-20261205-creative`
 - `work/console-ui-contracts.json`
 - `work/console.html`
 

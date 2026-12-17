@@ -80,6 +80,11 @@ export function normalizeSlangEntry(raw) {
         : ev))
       : [],
     lastInferenceCount: Math.max(0, Number(entry.lastInferenceCount) || 0),
+    // 研究尝试与结果：用于区分「从没研究过」和「研究过但模型未确认」。
+    // 之前两者都显示“待研究”，用户会误以为任务没跑。
+    lastResearchAt: String(entry.lastResearchAt || ''),
+    researchAttempts: Math.max(0, Number(entry.researchAttempts) || 0),
+    lastResearchConfirmed: entry.lastResearchConfirmed === true,
     createdAt: String(entry.createdAt || nowIso()),
     updatedAt: String(entry.updatedAt || nowIso()),
   };
@@ -304,9 +309,11 @@ export function buildResearchPrompt(candidates) {
   const list = (candidates || [])
     .map((e, i) => {
       const evidence = Array.isArray(e.evidence) && e.evidence.length
-        ? e.evidence.slice(-2).map((x) => `（群友语境：${escapeLearnerText(String(x.text || '').slice(0, 80))}）`).join('')
+        // truncateText 而不是 slice：群聊原文常在 emoji 中间被按码元切断，
+        // 留下孤立高代理会让整条 DSH 会话此后每轮 400 INVALID_REQUEST（2026-12-08 事故）。
+        ? e.evidence.slice(-2).map((x) => `（群友语境：${escapeLearnerText(truncateText(String(x.text || ''), EVIDENCE_TEXT_MAX))}）`).join('')
         : '';
-      return `${i + 1}. ${escapeLearnerText(String(e.content || '').slice(0, 50))}${evidence}`;
+      return `${i + 1}. ${escapeLearnerText(truncateText(String(e.content || ''), SLANG_CONTENT_MAX))}${evidence}`;
     })
     .join('\n');
   return `你是群聊黑话研究员。请针对以下候选网络用语/黑话做**深度联网考究**：先结合给出的群友语境判断可能含义，再使用 web_search 搜索确认，并对最相关的 1~2 个结果用 web_fetch 抓取正文阅读（只读搜索/抓取，不要执行任何本地操作）。不要只依赖搜索摘要。

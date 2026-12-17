@@ -2408,6 +2408,11 @@ button:active:not(:disabled) {
         </div>
         <div class="row">
           <label style="flex:1">研究触发阈值（逗号分隔）</label><input type="text" id="slangThresholds" placeholder="2,4,8" style="width:120px">
+          <span class="meta">自动研究只在这些出现次数触发；手动研究全部不受限</span>
+        </div>
+        <div class="row">
+          <label style="flex:1">每批研究条数</label><input type="number" id="slangBatchSize" min="1" max="50" step="1" placeholder="4" style="width:90px">
+          <span class="meta">候选多时自动拆批，避免一次 prompt 太大</span>
         </div>
         <div class="row">
           <label style="flex:1">注入最大条数</label><input type="number" id="slangInjectMax" min="1" max="30" style="width:90px">
@@ -4083,6 +4088,28 @@ function slangSourcesHtml(e) {
 function slangSearchFields(e) {
   return [e.content, e.meaning, e.usage, e.example, e.risk, Array.isArray(e.sources) ? e.sources.join(' ') : '', Array.isArray(e.evidence) ? e.evidence.map((x) => x.text || '').join(' ') : ''].join(' ').toLowerCase();
 }
+function slangResearchTimeText(e) {
+  const at = Date.parse(e.lastResearchAt || '');
+  if (!Number.isFinite(at)) return '';
+  return new Date(at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function slangCandidateSortValue(e) {
+  // 研究过的候选优先：最近一次送 DSH 研究的时间越新越靠前。
+  // 未研究过的按出现次数 / 更新时间兜底，避免它们淹没已研究结果。
+  const attempted = Boolean(e.lastResearchAt) || Number(e.researchAttempts) > 0;
+  const at = Date.parse(e.lastResearchAt || '') || 0;
+  return { attempted, at, count: Number(e.count) || 0, updated: Date.parse(e.updatedAt || '') || 0 };
+}
+function sortSlangCandidates(list) {
+  return [...list].sort((a, b) => {
+    const av = slangCandidateSortValue(a);
+    const bv = slangCandidateSortValue(b);
+    if (av.attempted !== bv.attempted) return av.attempted ? -1 : 1;
+    if (av.attempted && av.at !== bv.at) return bv.at - av.at;
+    if (av.count !== bv.count) return bv.count - av.count;
+    return bv.updated - av.updated;
+  });
+}
 function getSlangLimit() {
   const id = slangActiveTab === 'candidate' ? 'slangLimitCand' : slangActiveTab === 'confirmed' ? 'slangLimitConfirmed' : 'slangLimitRejected';
   return Math.max(10, Number(document.getElementById(id)?.value) || 100);
@@ -4124,7 +4151,8 @@ function renderSlangPanel() {
   if (!box) return;
   const list = slangEntriesCache.filter((e) => e.status === status);
   const q = getSlangSearch();
-  const filtered = q ? list.filter((e) => slangSearchFields(e).includes(q)) : list;
+  let filtered = q ? list.filter((e) => slangSearchFields(e).includes(q)) : list;
+  if (status === 'candidate') filtered = sortSlangCandidates(filtered);
   if (!filtered.length) {
     box.innerHTML = '<div class="meta" style="padding:8px">' + (list.length ? '没有符合条件的词条' : (status === 'candidate' ? '暂无候选黑话，等 DSH 自动提取、AI 提交或手动添加' : status === 'confirmed' ? '暂无已确认黑话' : '暂无已拒绝词条')) + '</div>';
     updateSlangSelectAll(status);
@@ -4135,7 +4163,10 @@ function renderSlangPanel() {
   let html = `<div class="meta" style="padding:6px 8px">共 ${filtered.length} 条，显示 ${shown.length} 条（可滚动查找）</div>`;
   html += '<table><tr><th>选择</th><th>词条</th><th>次数</th><th>来源</th><th>含义 / 用法 / 示例</th><th>参考来源</th><th>语境证据</th><th>操作</th></tr>';
   for (const e of shown) {
-    const meaning = e.meaning ? esc(e.meaning) : (status === 'candidate' ? '<span class="meta">待研究</span>' : '<span class="meta">无</span>');
+    const researchAttempted = Boolean(e.lastResearchAt) || Number(e.researchAttempts) > 0;
+    const researchTime = slangResearchTimeText(e);
+    const pendingLabel = researchAttempted ? `已研究·未确认${researchTime ? ` · ${researchTime}` : ''}` : '待研究';
+    const meaning = e.meaning ? esc(e.meaning) : (status === 'candidate' ? `<span class="meta">${pendingLabel}</span>` : '<span class="meta">无</span>');
     const checked = slangSelected.has(e.id) ? ' checked' : '';
     const actions = [];
     if (status === 'candidate') {
@@ -4376,6 +4407,7 @@ function loadSlangConfig() {
     document.getElementById('slangExtractMin').value = c.extractMinMessages ?? 10;
     document.getElementById('slangCooldown').value = c.extractCooldownMs ?? 300000;
     document.getElementById('slangThresholds').value = (c.inferenceThresholds || [2, 4, 8]).join(', ');
+    document.getElementById('slangBatchSize').value = c.researchBatchSize ?? 4;
     document.getElementById('slangInjectMax').value = c.injectMax ?? 8;
     document.getElementById('slangLearnerPreset').value = c.learnerPreset || 'qq-chat';
     document.getElementById('slangWorkspaceTitle').value = c.workspaceTitle || 'QQ 黑话学习';
@@ -4388,6 +4420,7 @@ document.getElementById('slangConfigSave').addEventListener('click', async () =>
     extractMinMessages: Number(document.getElementById('slangExtractMin').value) || 10,
     extractCooldownMs: Number(document.getElementById('slangCooldown').value) || 300000,
     inferenceThresholds: document.getElementById('slangThresholds').value.split(/[,，\s]+/).map(Number).filter(Boolean),
+    researchBatchSize: Number(document.getElementById('slangBatchSize').value) || 4,
     injectMax: Number(document.getElementById('slangInjectMax').value) || 8,
     learnerPreset: document.getElementById('slangLearnerPreset').value.trim(),
     workspaceTitle: document.getElementById('slangWorkspaceTitle').value.trim(),
