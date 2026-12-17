@@ -53,6 +53,44 @@ const WEBP_VP8X = (() => {
 })();
 
 // ── 消息段 → 媒体元数据 ─────────────────────────────────────────────────────
+await test('extractMediaFromSegments 保留 video 段定位信息', async () => {
+  const h = await bridgeHarness();
+  try {
+    const media = h.extractMediaFromSegments([
+      { type: 'video', data: { file: 'clip.mp4', url: 'https://multimedia.nt.qq.com.cn/download?fileid=abc', size: '12345' } },
+      { type: 'text', data: { text: '看视频' } }
+    ]);
+    assert.equal(media.length, 1);
+    assert.equal(media[0].kind, 'video');
+    assert.equal(media[0].name, 'clip.mp4');
+    assert.equal(media[0].url, 'https://multimedia.nt.qq.com.cn/download?fileid=abc');
+    assert.equal(media[0].size, 12345);
+  } finally {
+    await h.close?.();
+  }
+});
+
+await test('appendSocialV2Message 保留 video kind 到消息表', async () => {
+  const h = await bridgeHarness();
+  try {
+    const key = 'group:456';
+    const id = 'fixture-video-media-1';
+    h.appendSocialV2Message(key, 'fixture-person', '[视频]', '[视频]', false, false, id, [
+      { kind: 'video', name: 'clip.mp4', url: 'https://multimedia.nt.qq.com.cn/download?fileid=abc', size: 12345 }
+    ], '789', []);
+    const st = h.getSocialV2State(key);
+    const msg = (st.recentMessages || []).find((m) => String(m.messageId) === id);
+    assert.ok(msg, '消息应进入 recentMessages');
+    assert.equal(msg.media.length, 1);
+    assert.equal(msg.media[0].kind, 'video');
+    assert.equal(msg.media[0].name, 'clip.mp4');
+    assert.equal(msg.media[0].url, 'https://multimedia.nt.qq.com.cn/download?fileid=abc');
+    assert.equal(msg.media[0].size, 12345);
+  } finally {
+    await h.close?.();
+  }
+});
+
 await test('extractMediaFromSegments 保留表情包字段（image / mface / face）', async () => {
   const h = await bridgeHarness();
   try {

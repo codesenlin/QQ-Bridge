@@ -1468,7 +1468,7 @@ if (cfg.socialV2?.sticker?.enabled !== false && cfg.socialV2?.tools?.setStickerR
 if (cfg.socialV2?.tools?.downloadFile !== false) {
   server.tool(
     'qq_download_file',
-    '把当前会话里收到的 QQ 文件保存到本机下载目录（config.json 的 files.dir，默认 qq-bridge/state/downloads）。当消息文本含 [文件 xxx] 或消息的 media 里出现 kind="file" 时调用；messageId 用 qq_get_unread_messages / qq_get_recent_messages / qq_get_message_detail 返回的 messageId 或 seq。只能下载本会话确实收到过的文件，不能传任意 URL；文件名会被净化、重名自动加后缀。返回保存后的文件名/大小/路径；获取失败或该消息没有文件时如实说明，不要编造文件内容。',
+    '把当前会话里收到的 QQ 文件或视频保存到本机下载目录（config.json 的 files.dir，默认 qq-bridge/state/downloads）。当消息文本含 [文件 xxx]、消息的 media 里出现 kind="file" 或 kind="video" 时调用；messageId 用 qq_get_unread_messages / qq_get_recent_messages / qq_get_message_detail 返回的 messageId 或 seq。视频下载后用 ffmpeg 抽帧查看，不要凭空猜内容。只能下载本会话确实收到过的文件/视频，不能传任意 URL；文件名会被净化、重名自动加后缀。返回保存后的文件名/大小/路径；获取失败或该消息没有文件时如实说明，不要编造文件内容。',
     {
       key: z.string().describe('会话 key，格式 group:群号 或 private:QQ号'),
       token: z.string().describe('会话令牌（见唤醒提示中的【会话令牌】）'),

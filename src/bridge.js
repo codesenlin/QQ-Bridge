@@ -1526,6 +1526,32 @@ function extractMediaFromSegments(segments) {
     } else if (seg.type === 'file') {
       // 文件段只记录定位信息（file_id/busid/url/name/size），字节由桥接按需去网关换取。
       media.push(fileMediaFromSegment(d));
+    } else if (seg.type === 'video') {
+      // 视频只记录定位信息（url/file/size）：字节不在这里抓，等模型调用
+      // qq_download_file 时再按需下载，避免每条视频消息都占内存/磁盘。
+      const pickVideoField = (...keys) => {
+        for (const k of keys) {
+          const v = d[k];
+          if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+        }
+        return '';
+      };
+      const rawVideoName = pickVideoField('name', 'file_name', 'fileName', 'filename');
+      const videoFileField = pickVideoField('file');
+      let urlVideoName = '';
+      try {
+        const pathname = new URL(pickVideoField('url')).pathname;
+        urlVideoName = decodeURIComponent(pathname.split('/').pop() || '');
+      } catch { urlVideoName = ''; }
+      const rawVideoSize = Number(pickVideoField('size', 'file_size', 'fileSize'));
+      media.push({
+        kind: 'video',
+        file: videoFileField,
+        url: pickVideoField('url'),
+        name: rawVideoName || (/\.\w{2,5}$/i.test(videoFileField) ? videoFileField : '') || urlVideoName || 'qq-video.mp4',
+        size: Number.isFinite(rawVideoSize) && rawVideoSize > 0 ? rawVideoSize : 0,
+        summary: sanitizeMediaSummary(d.summary)
+      });
     }
   }
   return media;
@@ -7394,7 +7420,7 @@ async function main() {
             sendJson({ ok: false, error: '文件处理已关闭（config.files.enabled=false）' }, 403);
             return;
           }
-          const files = findMessageMedia(key, messageId).filter((m) => m?.kind === 'file');
+          const files = findMessageMedia(key, messageId).filter((m) => m?.kind === 'file' || m?.kind === 'video');
           if (!files.length) {
             sendJson({ ok: false, error: '该消息没有可下载的文件，或文件元数据已过期（只能下载本会话确实收到过的文件）' }, 404);
             return;
@@ -8946,6 +8972,11 @@ async function main() {
         }
         continue;
       }
+      if (media.kind === 'video') {
+        // 视频字节不进上下文：这里只放一条提示，模型要看内容时再下载 + 抽帧。
+        parts.push({ type: 'text', text: `[视频${index}]（本条消息附带视频，内容未进入上下文；需要时用 qq_download_file 下载后再抽帧）` });
+        continue;
+      }
       if (media.kind === 'face') {
         const face = await fetchFaceMedia(media);
         const prep = face.buffer ? await toModelMedia(face.buffer, face.mimeType, `表情#${media.faceId ?? index}`) : null;
@@ -9033,6 +9064,11 @@ async function main() {
         out.push({ index, kind: 'file', name: media.name ? String(media.name) : undefined, text: '（文件请用 qq_download_file 下载到下载目录）' });
         continue;
       }
+      if (media.kind === 'video') {
+        // 图片工具也不处理视频：让模型去下载再抽帧，别把视频 URL 当图片抓。
+        out.push({ index, kind: 'video', name: media.name ? String(media.name) : undefined, text: '（视频请用 qq_download_file 下载到下载目录后再用 ffmpeg 抽帧）' });
+        continue;
+      }
       if (media.kind === 'face') {
         const face = await fetchFaceMedia(media);
         const prep = face.buffer ? await toModelMedia(face.buffer, face.mimeType, `表情#${media.faceId ?? index}`) : null;
@@ -9093,13 +9129,19 @@ async function main() {
 
   function mediaHintFor(key, messageRef, mediaList) {
     if (!Array.isArray(mediaList) || mediaList.length === 0 || !messageRef) return '';
-    const images = mediaList.filter((m) => m?.kind !== 'file');
+    const images = mediaList.filter((m) => m?.kind !== 'file' && m?.kind !== 'video');
     const files = mediaList.filter((m) => m?.kind === 'file');
+    const videos = mediaList.filter((m) => m?.kind === 'video');
     const parts = [];
     if (images.length) {
       parts.push(currentMode === 'reserved2'
         ? `\n【图片/表情】本条消息包含 ${images.length} 个图片/表情（消息ID=${messageRef}）。如需要查看/识别，请调用 mcp__snowluma__qq_get_message_images，参数 key="${key}", messageId="${messageRef}"。`
         : `\n【图片/表情】本条消息包含 ${images.length} 个图片/表情（消息ID=${messageRef}）。`);
+    }
+    if (videos.length) {
+      parts.push(currentMode === 'reserved2'
+        ? `\n【视频】本条消息包含 ${videos.length} 个视频（消息ID=${messageRef}）。需要看内容时，先调用 mcp__snowluma__qq_download_file 保存到本机（参数 key="${key}", messageId="${messageRef}"），再用 ffmpeg 抽帧查看；不要凭空猜视频内容。`
+        : `\n【视频】本条消息包含 ${videos.length} 个视频（消息ID=${messageRef}），内容未进入上下文。`);
     }
     if (files.length) {
       const names = files.map((f) => String(f?.name ?? '').trim() || '未命名文件').join('、');
@@ -11244,6 +11286,15 @@ async function main() {
         const item = { kind: 'file' };
         if (m.fileId) item.fileId = String(m.fileId);
         if (m.busid) item.busid = String(m.busid);
+        if (m.name) item.name = String(m.name);
+        if (Number(m.size) > 0) item.size = Number(m.size);
+        if (m.file) item.file = String(m.file);
+        if (m.url) item.url = String(m.url);
+        return item;
+      }
+      if (m?.kind === 'video') {
+        // 视频必须保留 kind：否则会被下面拍平成 image，qq_download_file 永远找不到它。
+        const item = { kind: 'video' };
         if (m.name) item.name = String(m.name);
         if (Number(m.size) > 0) item.size = Number(m.size);
         if (m.file) item.file = String(m.file);
