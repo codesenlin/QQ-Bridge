@@ -86,7 +86,7 @@ const tests = [
   //   · 客户端库版本不得低于 bot_status 出现的版本。
   'tests/offline/test-snowluma-upstream-health.mjs',
   // 已有离线安全/协议测试也纳入持续回归，避免仅在手工运行时发现退化。
-  'tests/offline/test-agent-preset-patches.mjs', 'tests/offline/test-tool-restrict-guard.mjs', 'tests/offline/test-tool-surface.mjs',
+  'tests/offline/test-agent-preset-patches.mjs', 'tests/offline/test-tool-restrict-guard.mjs', 'tests/offline/test-tool-surface.mjs', 'tests/offline/test-cross-session-send.mjs',
   'tests/offline/test-media-normalize.mjs', 'tests/offline/test-stickers.mjs', 'tests/offline/test-forward.mjs',
   'tests/offline/test-v2-wait.mjs', 'tests/offline/test-time-awareness.mjs', 'tests/offline/test-wait-backlog.mjs',
   '../src/core/session-router.test.js',

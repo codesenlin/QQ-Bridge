@@ -130,6 +130,30 @@ await test('执行期 guard 照旧：QQ MCP 放行、dev_* 与本地工具拒绝
   assert.match(String(guard({})), /工具名无效/);
 });
 
+await test('tools 档放行 dsh-voice 语音工具，纯聊天档保持拒绝', async () => {
+  const diag = path.join(tmpDir, 'diag-voice.log');
+  const mod = await loadPlugin(diag);
+  const voiceTools = ['voice_tts', 'voice_list', 'voice_preview', 'voice_health', 'voice_prefs', 'voice_stt'];
+  assert.deepEqual(
+    [...mod.VOICE_TOOL_NAMES].sort(),
+    [...voiceTools].sort(),
+    '导出的语音工具名单应与本测试一致（改动请同步两处）'
+  );
+  // qq-chat-tools 档：allowLocalTools=true 才放行
+  const toolsSide = makeCtx({ restrictImpl: () => undefined });
+  mod.apply(toolsSide.ctx, { allowLocalTools: true });
+  assert.equal(typeof toolsSide.calls.guard, 'function');
+  for (const name of voiceTools) {
+    assert.equal(toolsSide.calls.guard({ name }), undefined, `${name} 在 tools 档应放行`);
+  }
+  // 纯仿真档：不挂本地能力，语音工具也必须在执行期拒绝
+  const chatSide = makeCtx({ restrictImpl: () => undefined });
+  mod.apply(chatSide.ctx);
+  for (const name of voiceTools) {
+    assert.match(String(chatSide.calls.guard({ name })), /不在 QQ 桥接白名单内/, `${name} 在纯聊天档必须拒绝`);
+  }
+});
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log(`\n${failures ? 'FAILED' : 'ALL PASS'}  tests=${tests} failures=${failures}`);
 if (failures) process.exit(1);

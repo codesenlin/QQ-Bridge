@@ -43,6 +43,7 @@
 - `tests/offline/test-code-scanning-boundaries.mjs` — CodeQL 边界回归：真实定时函数配假时钟，真实 HTTP handler 配临时配置与假 DSH。（audit）
 - `tests/offline/test-console-encoding.mjs` — 验证「Windows 控制台乱码 + chcp 修复」的机制是否成立。（audit）
 - `tests/offline/test-console-static.mjs` — 控制台静态校验：在无法跑 Playwright 的环境里，替代性地检查 HTML/JS 结构契约。（audit）
+- `tests/offline/test-cross-session-send.mjs` — 跨会话发送授权：工作模式（reserved2）下，一个会话的 agentToken 只有在（audit）
 - `tests/offline/test-delivery-regressions.mjs` — 交付链路回归（真实 bridge 源码在内存 VM 里跑，不发真实 QQ/DSH）（audit）
 - `tests/offline/test-dsh-inbox-projection.mjs` — DSH 0.2.0 会话队列（inbox 投影）解析的登记期回归测试。（audit；npm: test:dsh-inbox）
 - `tests/offline/test-encoding.mjs` — 启动器与编码自检（audit；npm: test-encoding）
@@ -160,6 +161,8 @@
 
 ### 工作文件（work/，经常编辑）
 
+- `work/config.json.bak-20261204-crosssend`
+- `work/config.json.bak-20261204-voice`
 - `work/console-ui-contracts.json`
 - `work/console.html`
 

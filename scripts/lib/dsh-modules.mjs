@@ -27,6 +27,25 @@ function findNodeModules(resolvedFile) {
   }
 }
 
+function hasDshCore(nodeModules) {
+  // Profile node_modules 只装用户插件，不等于 DSH 安装树；认一个核心工具包作为锚点。
+  try {
+    return fs.existsSync(path.join(nodeModules, '@deepseek-ai', 'dsh-tool-fs'));
+  } catch {
+    return false;
+  }
+}
+
+function globalDshModules() {
+  // npm -g 的布局：<prefix>/lib/node_modules/@deepseek-ai/dsh/node_modules
+  try {
+    const nodeModules = path.resolve(path.dirname(process.execPath), '..', 'lib', 'node_modules');
+    const candidate = path.join(nodeModules, '@deepseek-ai', 'dsh', 'node_modules');
+    if (fs.existsSync(candidate)) return candidate;
+  } catch { /* ignore */ }
+  return null;
+}
+
 function candidateProfiles(home) {
   const names = [];
   const add = (n) => { if (n && !names.includes(n)) names.push(n); };
@@ -46,6 +65,7 @@ export function dshModulesDir() {
   if (override) return override;
 
   const home = dshHome();
+  let profileFallback = null;
   for (const profile of candidateProfiles(home)) {
     const anchor = path.join(home, 'profiles', profile, 'package.json');
     if (!fs.existsSync(anchor)) continue;
@@ -53,10 +73,15 @@ export function dshModulesDir() {
     for (const spec of PROBE_SPECIFIERS) {
       try {
         const dir = findNodeModules(req.resolve(spec));
-        if (dir) return dir;
+        if (!dir) continue;
+        if (hasDshCore(dir)) return dir;
+        profileFallback ??= dir;
       } catch { /* 换下一个 specifier，再换下一个 profile */ }
     }
   }
+  const globalDir = globalDshModules();
+  if (globalDir && hasDshCore(globalDir)) return globalDir;
+  if (profileFallback) return profileFallback;
 
   const err = new Error(
     '无法定位 DSH 安装目录下的 node_modules。\n'

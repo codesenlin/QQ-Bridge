@@ -90,7 +90,7 @@ const LOCAL_EXECUTION_TOOLS = [
 ];
 
 /** 0.2.1 起 Codex / Claude Code 改为按需安装：这组名字默认扫不到，不算拼错假名。 */
-const OPTIONAL_BUNDLE_TOOLS = new Set(['subagent_codex', 'subagent_claude_code']);
+const OPTIONAL_BUNDLE_TOOLS = new Set(['subagent_codex', 'subagent_claude_code', 'dsh_snapshot', 'dsh_rollback', 'incident_resolved', 'spawn_teammate']);
 
 /**
  * 工具名 → 真实存在与否。抽取实现在 `scripts/lib/dsh-tool-names.mjs`（唯一实现，

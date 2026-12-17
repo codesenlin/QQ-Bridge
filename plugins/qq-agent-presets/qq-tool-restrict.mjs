@@ -183,6 +183,12 @@ const LOCAL_EXECUTION_TOOLS = [
 export const OPTIONAL_BUNDLE_TOOL_NAMES = Object.freeze([
   'subagent_codex',
   'subagent_claude_code',
+  // 以下名字在当前 DSH 安装树里不存在（旧版/可选 bundle），保留在 restrict 里当回归网；
+  // 放进 optional 组，避免“名字不存在”被误判成拼写错误。真正边界仍是执行期白名单。
+  'dsh_snapshot',
+  'dsh_rollback',
+  'incident_resolved',
+  'spawn_teammate',
 ])
 
 const KNOWN_DANGEROUS_GLOBAL_TOOLS = [
@@ -214,7 +220,7 @@ const KNOWN_DANGEROUS_GLOBAL_TOOLS = [
 ]
 
 // 供 test-preset-local-tools.mjs 导入并与 DSH 真实工具名对账，避免两份名单漂移。
-export const RESTRICTED_TOOL_NAMES = Object.freeze([...KNOWN_DANGEROUS_GLOBAL_TOOLS])
+export const RESTRICTED_TOOL_NAMES = Object.freeze([...new Set(KNOWN_DANGEROUS_GLOBAL_TOOLS)])
 
 // 执行期白名单：不在这些范围内的工具一律拒绝。
 // 前缀覆盖 DSH MCP client 暴露的命名空间工具。
@@ -240,6 +246,22 @@ const LOCAL_TOOL_ALLOWLIST = new Set([
   'read', 'read_image', 'write', 'edit',
   'glob', 'grep',
 ])
+
+// dsh-voice 语音工具（文字↔音频）。它们不提供 shell，也不接受任意路径：
+// 合成/试听/转写的输入输出都被插件限制在**当前会话工作区**内（config.sessionCwd）。
+// 与本地工具同口径：只在 `config.allowLocalTools: true` 的 preset（qq-chat-tools）放行；
+// 纯仿真会话保持"没有本地能力"的 L7 边界，执行期仍拒绝。
+const VOICE_TOOL_ALLOWLIST = new Set([
+  'voice_tts',            // 文字合成 MP3（落在会话工作区）
+  'voice_list',           // 只读：查音色清单
+  'voice_preview',        // 试听样例（落在会话工作区）
+  'voice_health',         // 只读：本地自检，不联网
+  'voice_prefs',          // 只写非凭据偏好（音色/语速/发音词典）
+  'voice_stt',            // 音视频转写（读会话工作区内的音频）
+])
+
+// 供测试与扫描器导入，避免「放行了哪些语音工具」只存在于注释里。
+export const VOICE_TOOL_NAMES = Object.freeze([...VOICE_TOOL_ALLOWLIST])
 
 // ── 诊断落盘：restrict 失败时到底为什么 ────────────────────────────────────
 //
@@ -312,10 +334,10 @@ export function apply(ctx, config) {
   // 'mcp__snowluma__qq_upload_file'；restrict 隐藏 schema，guard 再兜一层执行期拒绝。
   const denyTools = (Array.isArray(config?.denyTools) ? config.denyTools : [])
     .filter((name) => typeof name === 'string' && name.length > 0)
-  const baseNames = allowLocalTools
+  const baseNames = [...new Set(allowLocalTools
     ? KNOWN_DANGEROUS_GLOBAL_TOOLS.filter((name) => !LOCAL_TOOL_ALLOWLIST.has(name))
-    : KNOWN_DANGEROUS_GLOBAL_TOOLS
-  const restrictNames = [...baseNames, ...denyTools.filter((name) => !baseNames.includes(name))]
+    : KNOWN_DANGEROUS_GLOBAL_TOOLS)]
+  const restrictNames = [...new Set([...baseNames, ...denyTools])]
   const denyToolSet = new Set(denyTools)
 
   const stamp = new Date().toISOString()
@@ -377,6 +399,7 @@ export function apply(ctx, config) {
     if (SAFE_EXACT.has(name)) return
     if (denyToolSet.has(name)) return `工具 "${name}" 在当前模式不可用（该 preset 已屏蔽）`
     if (allowLocalTools && LOCAL_TOOL_ALLOWLIST.has(name)) return
+    if (allowLocalTools && VOICE_TOOL_ALLOWLIST.has(name)) return
     if (SAFE_PREFIXES.some((prefix) => name.startsWith(prefix))) {
       // 会话绑定：凡带 key 的 QQ MCP 工具都必须是**当前会话**。未绑定会话（解不出身份）
       // 同样拒绝 —— 放行它等于给出跨会话读取的后门（见 qq-self-key.mjs 的注释）。
@@ -387,6 +410,6 @@ export function apply(ctx, config) {
       }
       return
     }
-    return `工具 "${name}" 不在 QQ 桥接白名单内，已拒绝（仅允许 QQ MCP 工具与无害模型侧工具）`
+    return `工具 "${name}" 不在 QQ 桥接白名单内，已拒绝（仅允许 QQ MCP 工具、无害模型侧工具，以及当前模式放行的本地/语音工具）`
   })
 }
