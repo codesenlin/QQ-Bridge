@@ -267,6 +267,67 @@ export function controlBaselineInboxItems(frame, sessionId) {
   return inboxItemsOfProjections(projections[sessionId]?.values);
 }
 
+/**
+ * 中和落单的 UTF-16 代理（半个 emoji）。
+ *
+ * 为什么必须在出口做：群聊原文经常被 `slice(0, N)` 这类按 UTF-16 码元切的
+ * 截断切成两半，留下一个孤立高/低代理。这种字符在 JS 里合法，`JSON.stringify`
+ * 也会安安静静转义成 `\udXXX`，但 DeepSeek API 的 serde_json 会报
+ * `unexpected end of hex escape` 并回 400 INVALID_REQUEST。毒一旦写进某个 DSH
+ * 会话，那一轮之后就该会话每轮 400（重试、重启都无效，只能修会话文件）。
+ *
+ * 2026-12-08 事故：黑话研究提示词里（群友语境：…@𝙑…）在 0xD835 处被切断，
+ * 经 `session/prompt` 进入 DSH，主会话 session-c130cb42 从此每轮 400。
+ * 截断点已单独修，这里再在**所有出站 RPC** 上兜一层：不管上游哪一处切坏了，
+ * 都不让它越过桥接边界进入 DSH。
+ *
+ * @param value - 任意出站值（字符串、数组、普通对象）
+ * @returns 替换孤立代理后的新值；没有命中时返回原引用
+ */
+export function scrubLoneSurrogates(value) {
+  const walk = (node, depth) => {
+    if (typeof node === 'string') {
+      let out = '';
+      let changed = false;
+      for (let i = 0; i < node.length; i += 1) {
+        const code = node.charCodeAt(i);
+        const isHigh = code >= 0xd800 && code <= 0xdbff;
+        const isLow = code >= 0xdc00 && code <= 0xdfff;
+        if (isHigh && i + 1 < node.length) {
+          const next = node.charCodeAt(i + 1);
+          if (next >= 0xdc00 && next <= 0xdfff) { out += node[i] + node[i + 1]; i += 1; continue; }
+        }
+        if (isHigh || isLow) { out += '\uFFFD'; changed = true; continue; }
+        out += node[i];
+      }
+      return changed ? out : node;
+    }
+    if (Array.isArray(node)) {
+      let changed = false;
+      const next = node.map((entry) => {
+        const scrubbed = walk(entry, depth + 1);
+        if (scrubbed !== entry) changed = true;
+        return scrubbed;
+      });
+      return changed ? next : node;
+    }
+    if (node === null || typeof node !== 'object') return node;
+    // Buffer / TypedArray / Date 等不碰：只处理纯数据对象与数组。
+    const proto = Object.getPrototypeOf(node);
+    if (proto !== Object.prototype && proto !== null) return node;
+    if (depth > 24) return node;
+    let changed = false;
+    const next = {};
+    for (const [key, entry] of Object.entries(node)) {
+      const scrubbed = walk(entry, depth + 1);
+      if (scrubbed !== entry) changed = true;
+      next[key] = scrubbed;
+    }
+    return changed ? next : node;
+  };
+  return walk(value, 0);
+}
+
 /** 把旧 payload 包装成新协议要求的 { args }，并补新版必填字段。 */
 function wrapArgs(method, payload) {
   const endpoint = endpointOf(method);
@@ -625,7 +686,8 @@ export class NodeApiClient extends AbstractApiClient {
       type: 'client-request',
       rpcId: this.mintRpcId(),
       method: endpoint,
-      payload: wrapArgs(method, payload)
+      // 出口兜底：见 scrubLoneSurrogates 的注释（孤立代理会让目标会话永久 400）。
+      payload: scrubLoneSurrogates(wrapArgs(method, payload))
     };
     this.onEnvelope(message);
     const response = await this.postJson(`/api/${endpoint}`, message, signal, timeoutPolicy);
