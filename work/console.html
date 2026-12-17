@@ -4495,6 +4495,8 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
   closeConsoleSearch();
   // 语音库按需加载：进入二代仿真页时才探测（避免每次开控制台都压网关）。
   if (page === 'social-v2' && typeof loadVoiceLibrary === 'function') loadVoiceLibrary();
+  // 人格列表是动态文件：进入页面时重新拉取，避免新建角色卡后仍显示旧缓存。
+  if (page === 'persona' && typeof refreshRoles === 'function') refreshRoles();
   if (focus) {
     document.getElementById('mainContent').focus({ preventScroll: true });
     document.getElementById(target || 'mainContent')?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -4548,7 +4550,7 @@ function setConnectionError(error) {
 }
 document.getElementById('refreshConsole').addEventListener('click', async function () {
   this.disabled = true;
-  await Promise.allSettled([refresh(), refreshSessions(), refreshPending(), refreshSocialStatus(), refreshV2Activity()]);
+  await Promise.allSettled([refresh(), refreshSessions(), refreshPending(), refreshSocialStatus(), refreshV2Activity(), typeof refreshRoles === 'function' ? refreshRoles() : Promise.resolve()]);
   this.disabled = false;
   if (document.getElementById('connectionAlert').hidden) showConsoleToast('运行状态已刷新');
 });
