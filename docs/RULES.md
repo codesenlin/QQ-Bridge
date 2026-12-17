@@ -119,3 +119,19 @@
 - 想彻底关闭机器人：停止桥接进程（运行 `npm run stop`，或守护窗口 Ctrl+C）或 SnowLuma。
 - 修改白名单/角色/owner 后保存即热更新（控制台写入 config.json / state/*.json 后即时生效）；修改 preset（权威源在 `dsh/agent-presets/`，改完跑 `node scripts/setup/build-agent-preset-patches.mjs` 重新生成 bundle patch）后重启 DSH 生效。
 - ⚠️ 桥接只能运行一个实例：消息异常时先检查任务管理器里是否有多余的 `node ...bridge.js`。
+
+## 群聊完整创造模式（高风险，默认关闭）
+
+`socialV2.creative` 允许把**指定群聊**切到完整能力 preset（默认 `cyrene-work`）：
+
+```jsonc
+"socialV2": {
+  "creative": {
+    "allGroups": false,              // true = 所有群；false = 只认 groups 白名单
+    "groups": ["1136266866", "761469187"],
+    "preset": "cyrene-work"          // 完整创造模式 preset
+  }
+}
+```
+
+开启后该群会话拥有完整本地工具、技能、插件管理与子 agent 能力；**群成员也因此获得了这些能力的入口**。只应在完全信任的群使用；默认关闭，`closed-agent` 的 `closedAgentPreset` 也可单独设为 `cyrene-work`，仅 owner 私聊生效。

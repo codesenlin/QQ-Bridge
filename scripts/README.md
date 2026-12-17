@@ -161,8 +161,7 @@
 
 ### 工作文件（work/，经常编辑）
 
-- `work/config.json.bak-20261204-crosssend`
-- `work/config.json.bak-20261204-voice`
+- `work/config.json.bak-20261205-creative`
 - `work/console-ui-contracts.json`
 - `work/console.html`
 
