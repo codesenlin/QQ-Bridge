@@ -14,8 +14,8 @@
 ## 2. 本地跑起来
 
 ```bat
-git clone https://github.com/Derpyu520/qq-bridge.git
-cd qq-bridge
+git clone https://github.com/codesenlin/QQ-Bridge.git
+cd QQ-Bridge
 npm install
 # work/config.json 由 npm install 的 postinstall 自动生成（已存在则跳过）
 npm run test:audit
@@ -74,8 +74,7 @@ PR 里请写清楚：
 - 如果 `dev` 里已包含等价修复，维护者会指出对应的提交并关闭 PR——**这不代表你的工作没价值**，
   通常只是两条线同时撞上了同一个问题。
 
-想用正式发布版就待在 `main`（`git clone` 默认拿到的就是它）；想跟最新改动就切到 `dev`
-（测试线，**不保证稳定**）。
+本仓库 clone 默认在 `dev`（当前维护线）；`main` 保留为上游 `v0.2.2-final` 归档基线。
 
 ## 6. 许可
 

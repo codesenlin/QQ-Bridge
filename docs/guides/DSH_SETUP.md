@@ -33,12 +33,12 @@ DSH 0.2.2 起上游要求 Node.js **≥24.9**；桥接程序本身仍兼容 `>=2
 1. **克隆/获取仓库**：
 
    ```bash
-   git clone https://github.com/Derpyu520/qq-bridge.git
-   cd qq-bridge
+   git clone https://github.com/codesenlin/QQ-Bridge.git
+   cd QQ-Bridge
    ```
 
-   > 默认分支 `main` 是正式发布线，具体版本以 [Releases](https://github.com/Derpyu520/qq-bridge/releases) 为准，clone 下来无需切换分支。
-   > `dev` 是开发与测试线，不保证稳定；只在想参与开发或测试未发布改动时才切过去。
+   > 默认分支 `dev` 是当前维护线；`main` 保留为上游 `v0.2.2-final` 归档基线。
+   > 如需查看上游归档版本或历史 release，请访问 [Derpyu520/qq-bridge](https://github.com/Derpyu520/qq-bridge)。
 
 2. **安装依赖**：
 

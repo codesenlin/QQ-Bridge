@@ -1,17 +1,17 @@
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-# qq-bridge
+# QQ-Bridge
 
-> [!IMPORTANT]
-> **This project was archived on 2026-11-18.**
+> [!NOTE]
+> This repository is a continuation fork at [codesenlin/QQ-Bridge](https://github.com/codesenlin/QQ-Bridge). The upstream [Derpyu520/qq-bridge](https://github.com/Derpyu520/qq-bridge) was archived; its sunset notice remains in [SUNSET.md](SUNSET.md).
 >
-> The upstream SnowLuma project has stopped public distribution, and its runtime is no longer available. qq-bridge is therefore unmaintained and archived (the repository is read-only). Existing deployments may keep running until they become incompatible, but there will be no new-install support, compatibility updates, or security fixes. See [SUNSET.md](SUNSET.md) and the [archive announcement](https://github.com/Derpyu520/qq-bridge/issues/180).
+> The default branch is `dev`; `main` is kept as the upstream `v0.2.2-final` baseline.
 
-[中文](README.md) · [Setup guide](docs/guides/DSH_SETUP.md) · [Issues](https://github.com/Derpyu520/qq-bridge/issues)
+[中文](README.md) · [Setup guide](docs/guides/DSH_SETUP.md) · [Issues](https://github.com/codesenlin/QQ-Bridge/issues)
 
 A local message bridge that forwards message events and AI replies between the **OneBot v11 interfaces provided by SnowLuma** and [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness).
 
-Final release: `v0.2.2-final` (GitHub release; repository archived), targeting DSH `0.2.2-rc.1`.
+Upstream baseline: `v0.2.2-final`; this fork continues on `dev`, targeting DSH `0.2.2-rc.1`.
 
 > [!IMPORTANT]
 > **qq-bridge is independently maintained. It is not a SnowLuma subproject and is not affiliated with SnowLuma, DeepSeek, or Tencent / QQ.**
@@ -45,13 +45,13 @@ Use **Windows 10 / 11 and Node.js ≥ 22.13** (≥24.9 when DSH 0.2.2 runs on th
 Run in PowerShell:
 
 ```powershell
-git clone https://github.com/Derpyu520/qq-bridge.git
-cd qq-bridge
+git clone https://github.com/codesenlin/QQ-Bridge.git
+cd QQ-Bridge
 npm install
 # First install copies data/config.example.json to work/config.json if it does not exist yet.
 ```
 
-`main` is the release branch; `dev` is for development and testing.
+`dev` is the current maintenance branch; `main` is the archived upstream `v0.2.2-final` baseline.
 
 ### 2. Configure
 

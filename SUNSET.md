@@ -1,5 +1,8 @@
 # qq-bridge 日落说明
 
+> [!NOTE]
+> 本文件记录的是**上游 [Derpyu520/qq-bridge](https://github.com/Derpyu520/qq-bridge)** 的归档说明。本仓库 [codesenlin/QQ-Bridge](https://github.com/codesenlin/QQ-Bridge) 是继续维护分支，当前默认分支为 `dev`，不适用下文的“停止维护/不再安装”状态。
+
 > 状态：已于 2026-11-18 归档（仓库只读）
 >
 > 停止维护日期：2026-11-11

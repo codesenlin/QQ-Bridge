@@ -1,17 +1,17 @@
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-# qq-bridge
+# QQ-Bridge
 
-> [!IMPORTANT]
-> **本项目已于11/18归档。**
+> [!NOTE]
+> 本仓库是 [codesenlin/QQ-Bridge](https://github.com/codesenlin/QQ-Bridge) 的继续维护分支。上游 [Derpyu520/qq-bridge](https://github.com/Derpyu520/qq-bridge) 已归档，其日落说明保留在 [SUNSET.md](SUNSET.md)。
 >
-> 上游 SnowLuma 已停止公开服务，相关运行时不再提供；本项目因此停止维护并已归档（仓库只读）。现有部署可能继续运行至不兼容为止，但不再提供新安装支持、兼容性适配或安全更新。详见 [SUNSET.md](SUNSET.md) 与 [归档公告](https://github.com/Derpyu520/qq-bridge/issues/180)。
+> 当前默认分支为 `dev`；`main` 保留为上游 `v0.2.2-final` 基线。
 
-[English](README.en.md) · [安装指南](docs/guides/DSH_SETUP.md) · [问题反馈](https://github.com/Derpyu520/qq-bridge/issues)
+[English](README.en.md) · [安装指南](docs/guides/DSH_SETUP.md) · [问题反馈](https://github.com/codesenlin/QQ-Bridge/issues)
 
 qq-bridge 是一个本地消息桥接工具，在 SnowLuma 提供的 **OneBot v11 接口**与 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 之间转发消息事件和 AI 回复。
 
-最终版本：`v0.2.2-final`（GitHub release，仓库已归档），适配目标为 DSH `0.2.2-rc.1`。
+上游基线版本：`v0.2.2-final`；本分支在 `dev` 上继续维护，适配目标为 DSH `0.2.2-rc.1`。
 
 > [!IMPORTANT]
 > **qq-bridge 是独立维护的第三方工具，不是 SnowLuma 的子项目，也不隶属于 SnowLuma、DeepSeek 或腾讯 / QQ。**
@@ -45,13 +45,13 @@ QQ ↔ SnowLuma ↔ qq-bridge ↔ DeepSeek Harness ↔ 模型服务
 在 PowerShell 中运行：
 
 ```powershell
-git clone https://github.com/Derpyu520/qq-bridge.git
-cd qq-bridge
+git clone https://github.com/codesenlin/QQ-Bridge.git
+cd QQ-Bridge
 npm install
 # 首次安装会用 data/config.example.json 自动生成 work/config.json（已存在则跳过）
 ```
 
-默认分支 `main` 为正式发布线；`dev` 用于开发与测试。
+默认分支 `dev` 是当前维护线；`main` 保留上游 `v0.2.2-final` 归档基线。
 
 ### 2. 填写配置
 
